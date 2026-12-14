@@ -1,7 +1,16 @@
 import appConfig from "./config/app-config";
+import {
+  echoEntry,
+  formatTokens,
+  MAX_BOUNTY_ASSETS,
+  MIN_BOUNTY_ADA,
+  MIN_SPONSOR_ADA_WITH_TOKEN,
+  Token,
+  TOKENS_FORMAT
+} from "./utils/tokens";
 
 interface ICreateBountySuccess {
-  amount: number;
+  tokens: Token[];
   deadline: number;
   address: string;
   bountyId: number;
@@ -13,7 +22,7 @@ const CREATE_BOUNTY_SUCCESS = (params: ICreateBountySuccess) => `
 
   ${params.isTestnet ? "#### TESTNET MODE" : ""}
 
-  > 🍯 Reward: **${params.amount} ADA**
+  > 🍯 Reward: **${formatTokens(params.tokens)}**
   > ⏰ Work deadline: **${new Date(params.deadline).toUTCString()}**
   > 📍 Maintainer address: **${params.address.slice(0, 20)}..**
 
@@ -36,8 +45,10 @@ const BOUNTY_EXPIRED = `
   ⏳ Sorry, this bounty has expired. ⏳
 `;
 
-const SPONSOR_BOUNTY_SUCCESS = (signUrl: string) => `
+const SPONSOR_BOUNTY_SUCCESS = (signUrl: string, tokens: Token[]) => `
   ### 🎉 The sponsorship has been accepted and is ready to be funded 🎉
+
+  > 🍯 Adding: **${formatTokens(tokens)}**
 
   The next step is **to deposit the fund**.
   You can use this [link](${signUrl}) to execute the transaction.
@@ -129,14 +140,14 @@ const HELP_COMMAND = `
 
   **Parameters:**
   
--  \`tokens\`: List of tokens and amounts to add (currently only ADA is supported). Format: _tokenA=amountA&tokenB=amountB&...&tokenZ=amountZ_
+-  \`tokens\`: ADA and any other token Githoney supports on the bounty's network, with their amounts. A bounty needs at least ${MIN_BOUNTY_ADA} ADA and holds at most ${MAX_BOUNTY_ASSETS} assets, ADA included. Format: _${TOKENS_FORMAT}_
 -  \`duration\`: Time limit for the bounty in days (must be at least 5 days).
 -  \`address\`: The Cardano wallet address for the reward deposit.
 
 Example:
-> /githoney create-bounty --tokens ADA=200 --address addr1* --duration 14 
+> /githoney create-bounty --tokens ADA=200&XYZ=1000 --address addr1* --duration 14 
 
-(Meaning: Deposit 200 ADA with a 14-day duration)
+(Meaning: Deposit 200 ADA and 1000 XYZ with a 14-day duration, where XYZ is the ticker of a supported token)
 
  *** 
 ###  Add More Rewards to a Bounty
@@ -144,14 +155,14 @@ Example:
 
 **Parameters:**
 
-- \`tokens\`: List of tokens and amounts to add (currently only ADA is supported). Format: _tokenA=amountA&tokenB=amountB&...&tokenZ=amountZ_
+- \`tokens\`: ADA and any other token Githoney supports on the bounty's network, with their amounts. A deposit that includes a token other than ADA needs at least ${MIN_SPONSOR_ADA_WITH_TOKEN} ADA. Format: _${TOKENS_FORMAT}_
 - \`address\`: The Cardano wallet address for the additional reward deposit.
 
 Example:
 
-> /githoney sponsor-bounty --tokens ADA=100 --address addr1*
+> /githoney sponsor-bounty --tokens ADA=2&XYZ=500 --address addr1*
 
-(Meaning: Add 100 ADA to the bounty)
+(Meaning: Add 2 ADA and 500 XYZ to the bounty, where XYZ is the ticker of a supported token)
 
 *** 
 ### Start working on the bounty as a Contributor
@@ -200,10 +211,42 @@ const BACKEND_ERROR = (error: string) => `
   ${error}
 `;
 
-const PLEASE_USE_ADA = `
-  ### 🚧 Please use ADA for this operation. 🚧
+const INVALID_TOKEN_ENTRY = (entry: string) => `
+  ### ⚠️ Warning ⚠️
 
-  We're working on adding support for other currencies.
+  I couldn't read the token entry \`${echoEntry(entry)}\`.
+
+  Each entry is a ticker and an amount above 0, with no ticker repeated. Format: _${TOKENS_FORMAT}_
+`;
+
+const BOUNTY_NEEDS_ADA = `
+  ### ⚠️ Warning ⚠️
+
+  A bounty needs at least ${MIN_BOUNTY_ADA} ADA in its reward, besides any other token.
+`;
+
+const TOKEN_NOT_SUPPORTED = (supportedTokens: string[]) => `
+  ### ⚠️ Warning ⚠️
+
+  One of the tokens is not supported on this bounty's network.
+${
+  supportedTokens.length
+    ? `
+  Supported tokens: **${supportedTokens.join(", ")}**
+`
+    : ""
+}`;
+
+const TOO_MANY_TOKENS = `
+  ### ⚠️ Warning ⚠️
+
+  A bounty holds at most ${MAX_BOUNTY_ASSETS} different assets, ADA included, and this deposit would take it past that.
+`;
+
+const SPONSOR_NEEDS_ADA = `
+  ### ⚠️ Warning ⚠️
+
+  A deposit that includes a token other than ADA needs at least ${MIN_SPONSOR_ADA_WITH_TOKEN} ADA as well.
 `;
 
 const WRONG_COMMAND_USE = `
@@ -291,7 +334,11 @@ export const Responses = {
   BOUNTY_HASH_NOT_FOUND,
   HELP_COMMAND,
   INTERNAL_SERVER_ERROR,
-  PLEASE_USE_ADA,
+  INVALID_TOKEN_ENTRY,
+  BOUNTY_NEEDS_ADA,
+  TOKEN_NOT_SUPPORTED,
+  TOO_MANY_TOKENS,
+  SPONSOR_NEEDS_ADA,
   PARAMETERS_WRONG,
   ACCEPT_BOUNTY_SUCCESS,
   MERGE_BOUNTY_SUCCESS,

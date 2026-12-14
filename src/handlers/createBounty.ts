@@ -6,6 +6,7 @@ import chalk from "chalk";
 import { callTwBot } from "../utils/twBot";
 import appConfig from "../config/app-config";
 import { Responses } from "../responses";
+import { adaAmount, parseTokens } from "../utils/tokens";
 import {
   getGithubOrgData,
   getGithubRepoData,
@@ -26,17 +27,21 @@ export async function createBounty(
 
     const deadline_ut = duration * ONE_DAY_MS;
 
-    const tokens = bountyData.tokens.map((t) => {
-      const [name, amount] = t.split("=");
-      return name.toLowerCase() === "ada"
-        ? { name, amount: Number(amount) }
-        : undefined;
-    });
-
-    // TODO: remove this when the backend accepts other currencies
-    if (tokens.some((t) => t === undefined)) {
+    const parsed = parseTokens(bountyData.tokens);
+    if (!parsed.ok) {
       await github.rejectCommand(commentId);
-      await github.replyToCommand(issueNumber, Responses.PLEASE_USE_ADA);
+      await github.replyToCommand(
+        issueNumber,
+        Responses.INVALID_TOKEN_ENTRY(parsed.entry)
+      );
+      return;
+    }
+    const { tokens } = parsed;
+
+    const adaReward = adaAmount(tokens);
+    if (adaReward === undefined) {
+      await github.rejectCommand(commentId);
+      await github.replyToCommand(issueNumber, Responses.BOUNTY_NEEDS_ADA);
       return;
     }
 
@@ -69,12 +74,11 @@ export async function createBounty(
     console.debug(bounty);
 
     const signUrl = `${appConfig.FRONTEND_URL}/bounty/sign/${bounty.id}/create?fundingId=${fundingId}`;
-    const adaAmount = tokens.find((t) => t!.name === "ADA")!.amount;
     await github.replyToCommand(
       issueNumber,
       Responses.CREATE_BOUNTY_SUCCESS({
         address,
-        amount: adaAmount,
+        tokens,
         bountyId: bounty.id,
         deadline: Date.now() + deadline_ut,
         signUrl,
@@ -93,7 +97,7 @@ export async function createBounty(
     if (isMainnet(network)) {
       callTwBot(
         issueInfo.title,
-        adaAmount,
+        adaReward,
         issueInfo.organization,
         issueInfo.repository,
         issueInfo.number,

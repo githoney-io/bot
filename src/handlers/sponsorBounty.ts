@@ -4,6 +4,7 @@ import { SponsorBountyParams } from "../interfaces/core.interface";
 import chalk from "chalk";
 import appConfig from "../config/app-config";
 import { Responses } from "../responses";
+import { parseTokens } from "../utils/tokens";
 import {
   getGithubOrgData,
   getGithubRepoData,
@@ -19,18 +20,16 @@ export async function sponsorBounty(
     const { sponsorInfo, commentId } = params;
     const { sponsorUsername, address, organization, repository } = sponsorInfo;
 
-    const tokens = sponsorInfo.tokens.map((t) => {
-      const [name, amount] = t.split("=");
-      return name.toLowerCase() === "ada"
-        ? { name, amount: Number(amount) }
-        : undefined;
-    });
-
-    // TODO: remove this when the backend accepts other currencies
-    if (tokens.some((t) => t === undefined)) {
-      await github.replyToCommand(sponsorInfo.issue, Responses.PLEASE_USE_ADA);
+    const parsed = parseTokens(sponsorInfo.tokens);
+    if (!parsed.ok) {
+      await github.rejectCommand(commentId);
+      await github.replyToCommand(
+        sponsorInfo.issue,
+        Responses.INVALID_TOKEN_ENTRY(parsed.entry)
+      );
       return;
     }
+    const { tokens } = parsed;
 
     await github.acknowledgeCommand(commentId);
     const sponsorData = await getGithubUserData(sponsorUsername, github);
@@ -56,7 +55,7 @@ export async function sponsorBounty(
     const signUrl = `${appConfig.FRONTEND_URL}/bounty/sign/${bounty.id}/funding?fundingId=${fundingId}`;
     await github.replyToCommand(
       sponsorInfo.issue,
-      Responses.SPONSOR_BOUNTY_SUCCESS(signUrl)
+      Responses.SPONSOR_BOUNTY_SUCCESS(signUrl, tokens)
     );
   } catch (e) {
     console.error(chalk.red(`Error sponsoring bounty. ${e}`));
