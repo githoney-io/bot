@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatTokens, parseTokens } from "../src/utils/tokens";
+import {
+  adaAmount,
+  echoEntry,
+  formatTokens,
+  MAX_ECHOED_ENTRY,
+  parseTokens
+} from "../src/utils/tokens";
 
 // The responses read the bot's configuration when they load.
 Object.assign(process.env, {
@@ -131,4 +137,47 @@ test("the bad-entry reply keeps the entry inside its code span", () => {
     Responses.INVALID_TOKEN_ENTRY("AD`A"),
     /token entry `AD'A`\./
   );
+});
+
+test("the bad-entry reply flattens a multi-line entry with a link and a mention", () => {
+  const lineSeparator = String.fromCharCode(0x2028);
+  const entry =
+    "X\n\n###\tSign here [link](https://evil.example)\r\n@someone" +
+    lineSeparator +
+    "> quote";
+  const reply = Responses.INVALID_TOKEN_ENTRY(entry);
+
+  const echoed = reply.match(/token entry `([^`]*)`\./);
+  assert.ok(echoed, "the entry stays inside one code span on one line");
+  assert.doesNotMatch(echoed[1], /[\r\n\t]/);
+  assert.ok(!echoed[1].includes(lineSeparator));
+  assert.ok([...echoed[1]].length <= MAX_ECHOED_ENTRY + 1);
+
+  // Only the reply's own heading starts a line; nothing of the entry does.
+  const headings = reply.split("\n").filter((l) => /^\s*#/.test(l));
+  assert.equal(headings.length, 1);
+  assert.ok(!reply.includes("evil.example"));
+  assert.ok(!reply.includes("@someone"));
+});
+
+test("echoEntry collapses whitespace and caps long entries", () => {
+  assert.equal(echoEntry(" ADA \n\t= ten "), "ADA = ten");
+  assert.equal(echoEntry("A".repeat(MAX_ECHOED_ENTRY)), "A".repeat(40));
+  assert.equal(
+    echoEntry("B".repeat(MAX_ECHOED_ENTRY + 5)),
+    `${"B".repeat(MAX_ECHOED_ENTRY)}…`
+  );
+});
+
+test("adaAmount reads the ADA amount and nothing else", () => {
+  assert.equal(adaAmount([{ name: "ADA", amount: 12 }]), 12);
+  assert.equal(
+    adaAmount([
+      { name: "TTOK", amount: 5 },
+      { name: "ADA", amount: 10 }
+    ]),
+    10
+  );
+  assert.equal(adaAmount([{ name: "TTOK", amount: 5 }]), undefined);
+  assert.equal(adaAmount([]), undefined);
 });

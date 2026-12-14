@@ -41,6 +41,22 @@ export function parseTokens(entries: string[]): ParseTokensResult {
   return { ok: true, tokens };
 }
 
+export const MAX_ECHOED_ENTRY = 40;
+
+// A user's entry made safe to echo inside one inline code span: whitespace and
+// control characters collapse to single spaces, backticks become quotes, and
+// the text is capped so it cannot carry a heading, a link or a mention out.
+export function echoEntry(entry: string): string {
+  const flat = entry
+    .replace(/[\s\p{Cc}\p{Cf}]+/gu, " ")
+    .replace(/`/g, "'")
+    .trim();
+  const chars = [...flat];
+  return chars.length > MAX_ECHOED_ENTRY
+    ? `${chars.slice(0, MAX_ECHOED_ENTRY).join("")}…`
+    : flat;
+}
+
 export const adaAmount = (tokens: Token[]) =>
   tokens.find((t) => t.name === "ADA")?.amount;
 

@@ -1,5 +1,6 @@
 import appConfig from "./config/app-config";
 import {
+  echoEntry,
   formatTokens,
   MAX_BOUNTY_ASSETS,
   MIN_BOUNTY_ADA,
@@ -213,7 +214,7 @@ const BACKEND_ERROR = (error: string) => `
 const INVALID_TOKEN_ENTRY = (entry: string) => `
   ### ⚠️ Warning ⚠️
 
-  I couldn't read the token entry \`${entry.replace(/`/g, "'")}\`.
+  I couldn't read the token entry \`${echoEntry(entry)}\`.
 
   Each entry is a ticker and an amount above 0, with no ticker repeated. Format: _${TOKENS_FORMAT}_
 `;
