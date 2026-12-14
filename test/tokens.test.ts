@@ -169,11 +169,15 @@ test("echoEntry collapses whitespace and caps long entries", () => {
   );
 });
 
-test("echoEntry collapses every line ending, control and format character", () => {
+test("echoEntry collapses line endings, control and format characters", () => {
   // Each one sits well inside the cap, so the collapse itself is tested.
   for (const code of [0x0d, 0x0b, 0x0c, 0x85, 0x2028, 0x2029, 0x200b, 0x202e]) {
     const c = String.fromCharCode(code);
-    assert.equal(echoEntry(`a${c}b`), "a b", `U+${code.toString(16)}`);
+    assert.equal(
+      echoEntry(`a${c}b`),
+      "a b",
+      `U+${code.toString(16).toUpperCase().padStart(4, "0")}`
+    );
   }
   assert.equal(
     echoEntry("X\r\r### [a](https://e.v)\t@b"),
