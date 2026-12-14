@@ -76,7 +76,22 @@ const BOT_ERROR_RESPONSES: { [key: string]: string } = {
   CloseWrongFrom: Responses.CLOSE_WRONG_FROM,
   NotOpenForFunding: Responses.BOUNTY_NOT_OPEN_TO_SPONSOR,
   NoSubmissionsFound: Responses.BOUNTY_STILL_OPEN,
-  BountyAlreadyAccepted: Responses.BOUNTY_ACCEPTED
+  BountyAlreadyAccepted: Responses.BOUNTY_ACCEPTED,
+  TooManyTokens: Responses.TOO_MANY_TOKENS,
+  SponsorNeedsAda: Responses.SPONSOR_NEEDS_ADA
+};
+
+// The reply for a backend error that carries a known `botCode`, if any.
+const botErrorResponse = (data: any): string | undefined => {
+  const botCode = data?.botCode as string | undefined;
+  if (!botCode) return undefined;
+  if (botCode === BOT_CODES.TOKEN_NOT_SUPPORTED) {
+    const supported = Array.isArray(data.supportedTokens)
+      ? data.supportedTokens.map(String)
+      : [];
+    return Responses.TOKEN_NOT_SUPPORTED(supported);
+  }
+  return BOT_ERROR_RESPONSES[botCode];
 };
 
 export const commandErrorHandler = async (
@@ -87,6 +102,7 @@ export const commandErrorHandler = async (
   isPrAction: boolean = false
 ) => {
   if (e instanceof AxiosError) {
+    const botReply = botErrorResponse(e.response?.data);
     if (isBadRequest(e) && commentId) {
       // If the error is a 400, it means that the validation failed
       await paramsValidationFail(
@@ -95,16 +111,10 @@ export const commandErrorHandler = async (
         commentId,
         e.response?.data.error
       );
-    } else if (
-      isPrAction &&
-      !BOT_ERROR_RESPONSES[e.response?.data.botCode as string]
-    ) {
+    } else if (botReply) {
+      await github.replyToCommand(issueNumber, botReply);
+    } else if (isPrAction) {
       return;
-    } else if (BOT_ERROR_RESPONSES[e.response?.data.botCode as string]) {
-      await github.replyToCommand(
-        issueNumber,
-        BOT_ERROR_RESPONSES[e.response?.data.botCode as string]
-      );
     } else if (isOtherClientError(e)) {
       await github.replyToCommand(
         issueNumber,
@@ -122,5 +132,6 @@ export {
   callEp,
   txUrl,
   isBadRequest,
-  isOtherClientError
+  isOtherClientError,
+  botErrorResponse
 };

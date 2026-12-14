@@ -21,7 +21,10 @@ export const BOT_CODES = {
   BOUNTY_HASH_NOT_FOUND: "BountyHashNotFound",
   NOT_OPEN_FOR_FUNDING: "NotOpenForFunding",
   NO_SUBMISSIONS_FOUND: "NoSubmissionsFound",
-  BOUNTY_ALREADY_ACCEPTED: "BountyAlreadyAccepted"
+  BOUNTY_ALREADY_ACCEPTED: "BountyAlreadyAccepted",
+  TOKEN_NOT_SUPPORTED: "TokenNotSupported",
+  TOO_MANY_TOKENS: "TooManyTokens",
+  SPONSOR_NEEDS_ADA: "SponsorNeedsAda"
 };
 
 export const HELP_COMMAND = "help";
